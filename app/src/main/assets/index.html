@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>TV Pilot</title>
+<style>
+body{margin:0;min-height:100vh;background:#0d0f14;color:#eef0f5;font:16px/1.4 -apple-system,Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;text-align:center}
+.logo{width:84px;height:84px;border-radius:22px;background:#ff7a1a;display:grid;place-items:center;font-size:44px;margin-bottom:14px}
+h1{margin:0 0 6px;font-size:26px}
+p{color:#8b91a3;margin:6px 0 18px;font-size:14.5px}
+input{width:100%;max-width:340px;height:52px;border-radius:14px;border:2px solid #262b38;background:#171a22;color:#eef0f5;font-size:18px;text-align:center;outline:none;box-sizing:border-box}
+input:focus{border-color:#ff7a1a}
+button{width:100%;max-width:340px;height:52px;border:0;border-radius:14px;font-size:17px;font-weight:600;margin-top:10px}
+.go{background:#ff7a1a;color:#000}.scan{background:#1f2330;color:#eef0f5}
+#st{min-height:22px;margin-top:16px;color:#ffc93c;font-size:14px}
+.bar{width:100%;max-width:340px;height:6px;background:#1f2330;border-radius:3px;margin-top:10px;overflow:hidden;display:none}
+.bar i{display:block;height:100%;width:0;background:#ff7a1a;transition:width .2s}
+small{color:#5d6375;margin-top:26px;max-width:340px}
+</style>
+</head>
+<body>
+<div class="logo">📺</div>
+<h1>TV Pilot</h1>
+<p>Pilot do programu TV Player na laptopie.<br>Telefon i laptop muszą być w tym samym Wi-Fi.</p>
+<input id="ip" inputmode="decimal" placeholder="np. 192.168.1.23" autocomplete="off">
+<button class="go" onclick="connect()">Połącz</button>
+<button class="scan" onclick="scan()">🔍 Znajdź laptopa automatycznie</button>
+<div class="bar" id="bar"><i id="prog"></i></div>
+<div id="st"></div>
+<small>Adres laptopa widać w TV Player na dole okna, obok ikonki 📱.</small>
+<script>
+const PORT=8765, $=id=>document.getElementById(id);
+function norm(s){s=(s||'').trim().replace(/^https?:\/\//,'').replace(/\/.*$/,'');if(!s)return'';return s.includes(':')?s:s+':'+PORT}
+function probe(host,ms){
+  return new Promise(res=>{
+    const x=new XMLHttpRequest(); let done=false;
+    const fin=ok=>{if(!done){done=true;res(ok)}};
+    x.open('GET','http://'+host+'/api/status'); x.timeout=ms;
+    x.onload=()=>{try{fin(x.status===200&&'connected' in JSON.parse(x.responseText))}catch(e){fin(false)}};
+    x.onerror=x.ontimeout=()=>fin(false);
+    x.send();
+  });
+}
+function go(host){ try{localStorage.host=host}catch(e){} $('st').textContent='Połączono ✓'; location.href='http://'+host+'/'; }
+async function connect(){
+  const h=norm($('ip').value); if(!h){$('st').textContent='Wpisz adres laptopa albo użyj wyszukiwania.';return}
+  $('st').textContent='Łączę z '+h+'…';
+  if(await probe(h,3000)) go(h);
+  else $('st').textContent='Nie mogę połączyć z '+h+'. Czy TV Player jest włączony na laptopie?';
+}
+async function scan(){
+  const nets=['192.168.1','192.168.0','192.168.2','192.168.8','192.168.50','192.168.100','192.168.178','192.168.88','10.0.0','10.0.1','172.20.10'];
+  const hosts=[]; for(const n of nets) for(let i=1;i<255;i++) hosts.push(n+'.'+i+':'+PORT);
+  $('bar').style.display='block'; $('st').textContent='Szukam laptopa w sieci…';
+  let idx=0, checked=0, found=null;
+  async function worker(){
+    while(!found && idx<hosts.length){
+      const h=hosts[idx++];
+      if(await probe(h,900)){found=h;break}
+      checked++; if(checked%20===0) $('prog').style.width=(checked/hosts.length*100)+'%';
+    }
+  }
+  await Promise.all(Array.from({length:48},worker));
+  $('bar').style.display='none';
+  if(found){ $('ip').value=found.replace(':'+PORT,''); go(found); }
+  else $('st').textContent='Nie znalazłem. Wpisz adres ręcznie (widać go w TV Player obok 📱).';
+}
+(async()=>{
+  let saved=''; try{saved=localStorage.host||''}catch(e){}
+  if(saved) $('ip').value=saved.replace(':'+PORT,'');
+  let first=true; try{first=!sessionStorage.started; sessionStorage.started='1'}catch(e){}
+  if(saved && first){
+    $('st').textContent='Łączę z laptopem…';
+    if(await probe(saved,2500)) go(saved);
+    else $('st').textContent='Laptop nie odpowiada. Włącz TV Player albo wyszukaj ponownie.';
+  }
+})();
+</script>
+</body>
+</html>
