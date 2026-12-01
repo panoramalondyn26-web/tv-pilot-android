@@ -50,9 +50,12 @@ async function connect(){
   else $('st').textContent='Nie mogę połączyć z '+h+'. Czy TV Player jest włączony na laptopie?';
 }
 async function scan(){
-  const nets=['192.168.1','192.168.0','192.168.2','192.168.8','192.168.50','192.168.100','192.168.178','192.168.88','10.0.0','10.0.1','172.20.10'];
+  // najpierw sieci, w ktorych jest telefon (takze hotspot), potem typowe sieci domowe
+  let own=[]; try{ own=(window.AndroidNet?AndroidNet.ips():'').split(',').filter(x=>/^\d+\.\d+\.\d+\.\d+$/.test(x)).filter(x=>!x.startsWith('100.')&&!x.startsWith('169.254.')).map(x=>x.split('.').slice(0,3).join('.')); }catch(e){}
+  const nets=[...new Set([...own,'192.168.43','192.168.1','192.168.0','192.168.2','192.168.8','192.168.50','192.168.100','192.168.178','192.168.88','10.0.0','10.0.1','172.20.10'])];
+  if(own.length) $('st').textContent='Szukam laptopa w sieci '+own.join(', ')+'.x …';
   const hosts=[]; for(const n of nets) for(let i=1;i<255;i++) hosts.push(n+'.'+i+':'+PORT);
-  $('bar').style.display='block'; $('st').textContent='Szukam laptopa w sieci…';
+  $('bar').style.display='block'; if(!own.length) $('st').textContent='Szukam laptopa w sieci…';
   let idx=0, checked=0, found=null;
   async function worker(){
     while(!found && idx<hosts.length){
@@ -64,7 +67,7 @@ async function scan(){
   await Promise.all(Array.from({length:48},worker));
   $('bar').style.display='none';
   if(found){ $('ip').value=found.replace(':'+PORT,''); go(found); }
-  else $('st').textContent='Nie znalazłem. Wpisz adres ręcznie (widać go w TV Player obok 📱).';
+  else $('st').textContent='Nie znalazłem. Sprawdź, czy TV Player jest włączony, albo wpisz adres ręcznie (widać go w TV Player obok 📱).';
 }
 (async()=>{
   let saved=''; try{saved=localStorage.host||''}catch(e){}
@@ -73,8 +76,8 @@ async function scan(){
   if(saved && first){
     $('st').textContent='Łączę z laptopem…';
     if(await probe(saved,2500)) go(saved);
-    else $('st').textContent='Laptop nie odpowiada. Włącz TV Player albo wyszukaj ponownie.';
-  }
+    else { $('st').textContent='Laptop nie odpowiada, szukam…'; scan(); }
+  } else if(!saved && first){ scan(); }
 })();
 </script>
 </body>

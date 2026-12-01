@@ -4,6 +4,11 @@ import android.app.Activity;
 import android.graphics.Color;
 import android.os.Bundle;
 import android.view.KeyEvent;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.util.Collections;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -24,9 +29,30 @@ public class MainActivity extends Activity {
         s.setAllowUniversalAccessFromFileURLs(true);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
         web.setWebViewClient(new WebViewClient());
+        web.addJavascriptInterface(new Net(), "AndroidNet");
         web.setBackgroundColor(Color.rgb(13, 15, 20));
         setContentView(web);
         web.loadUrl("file:///android_asset/index.html");
+    }
+
+    /** Podaje adresy IP telefonu (Wi-Fi i hotspot), zeby pilot wiedzial, gdzie szukac laptopa. */
+    static class Net {
+        @JavascriptInterface
+        public String ips() {
+            StringBuilder sb = new StringBuilder();
+            try {
+                for (NetworkInterface ni : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                    if (!ni.isUp() || ni.isLoopback()) continue;
+                    for (InetAddress a : Collections.list(ni.getInetAddresses())) {
+                        if (a instanceof Inet4Address && !a.isLoopbackAddress()) {
+                            if (sb.length() > 0) sb.append(',');
+                            sb.append(a.getHostAddress());
+                        }
+                    }
+                }
+            } catch (Exception e) { }
+            return sb.toString();
+        }
     }
 
     @Override
